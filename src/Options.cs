@@ -40,7 +40,7 @@ sealed class Options : Window {
         DockPanel.SetDock(picture,Dock.Right);header.Children.Add(picture);
         var title=new StackPanel {VerticalAlignment=VerticalAlignment.Center};
         title.Children.Add(Text("PawPaw",28,"#48271F",true));
-        title.Children.Add(Text("1.5.5   /   设置会自动保存",13,"#855B45"));
+        title.Children.Add(Text("1.6.1   /   设置会自动保存",13,"#855B45"));
         header.Children.Add(title);body.Children.Add(header);
         var activity=Card(body);
         roam=Choice(activity,"自由活动",onRoam);

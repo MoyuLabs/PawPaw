@@ -52,6 +52,7 @@ sealed partial class Motion {
     public static double Limit(double n,double low,double high) {return Math.Max(low,Math.Min(high,n));}
     static double Follow(double value,double goal,double gain,double dt) {return value+(goal-value)*(1-Math.Exp(-gain*dt));}
     public void Type(KeyFace key=null) {
+        if(Action==Trick.Lick)Rest();
         if(!showKeys)key=null;
         if(key!=null) {
             // Keep the newest cap on top, coalescing auto-repeat.
@@ -76,6 +77,7 @@ sealed partial class Motion {
         Dog=dog;Switch=1;Idle=0;Nap=0;LoveAge=9;LeftAge=RightAge=9;Speed=0;
         MouseMix=0;sinceKey=sinceMove=9;nextRight=false;
     }
+    public bool Playing { get {return Trip!=null && Trip.GameMode!=Game.Walk && !Trip.Returning;} }
     public void Step(double dt,double gazeX,double gazeY,double dx,double dy,bool moving,double volume) {
         Time+=dt;Idle+=dt;sinceKey+=dt;sinceMove+=dt;LeftAge+=dt;RightAge+=dt;
         for(int i=0;i<Pops.Length;i++) {
@@ -109,7 +111,12 @@ sealed partial class Motion {
         CompanionStep(dt);
         Nap=Follow(Nap,Idle>=45?1:0,Idle>=45?1.8:14,Idle<45 && Nap>0.9?Math.Min(dt,0.025):dt);
         Joy=Follow(Joy,LoveAge<1?1:0,10,dt);
-        X=Follow(X,Idle>6?0:gazeX,10,dt);Y=Follow(Y,Idle>6?0:gazeY,10,dt);
+        if(Playing) {
+            var look=Ink.ToyLook(Trip,Dog);
+            X=Follow(X,look.X,22,dt);Y=Follow(Y,look.Y,22,dt);
+        } else {
+            X=Follow(X,Idle>6?0:gazeX,10,dt);Y=Follow(Y,Idle>6?0:gazeY,10,dt);
+        }
         double rate=0.022/Math.Max(0.01,dt);
         MouseX=Follow(MouseX,Limit(dx*rate*0.46,-17,17),16,dt);
         MouseY=Follow(MouseY,Limit(dy*rate*0.35,-8,8),16,dt);

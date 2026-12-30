@@ -93,7 +93,7 @@ sealed partial class Ink {
                 "M-27 11 C-30 -11 -15 -33 3 -31 Q26 -29 24 1 C23 30 -21 33 -27 11Z";
             Shape(shape,"#D4BEB0/#FFFAF2/#FFFFFF",3,Dark);
             g.PushClip(Path(shape));
-            double ex=(blue?4:3)-side*m.X*(blue?12:7),ey=(blue?1:-4)+m.Y*5;
+            double ex=(blue?4:3)-side*m.X*(blue?12:m.Playing?10:7),ey=(blue?1:-4)+m.Y*(m.Playing?9:5);
             O(ex,ey,blue?17:21,26,blue?"#164266/#63AEC8/#A9E3EF":"#2A1615/#59331E/#A36030");
             O(ex,ey-3,blue?9:14,18,"#2D1B1A");
             O(ex-8*side,ey-(blue?5:10),5.6,5.6,"#FFFFFF");O(ex+7*side,ey+8,2.6,2.6,"#F6CE9E");
@@ -110,11 +110,12 @@ sealed partial class Ink {
         }
         End();
     }
+    double MuzzleScale { get {return dog==Pup.Pomeranian?0.78:dog==Pup.Teddy?0.88:1;} }
     void Muzzle() {
         double happy=m.Joy;
         bool cheeky=dog==Pup.Shiba || dog==Pup.Collie || dog==Pup.Bichon;
         bool lab=dog==Pup.Labrador;
-        double tiny=dog==Pup.Pomeranian?0.78:dog==Pup.Teddy?0.88:1;
+        double tiny=MuzzleScale;
         At(0,0,0,dog==Pup.Husky?1.11:lab?1.22:tiny,tiny);
         double yawn=m.Amount(Trick.Yawn);
         if(yawn>0.05) {
@@ -127,8 +128,10 @@ sealed partial class Ink {
             if(m.Action==Trick.Lick)height=0.75;
             At(0,47,0,1,height);
             Shape("M-34 -2 Q0 -20 34 -2 Q23 46 1 45 Q-20 45 -34 -2Z","#4D211E/#8B3530",3);
+            double stretch=m.Amount(Trick.Lick)*(0.37+0.32*Math.Sin(m.ActionAge*13));
+            At(0,-10*stretch,0,1,1+stretch);
             Shape("M-23 22 C-21 8 -9 5 1 13 Q17 3 23 20 Q14 44 0 43 Q-13 43 -23 22Z","#F7807B/#FFAEA0",1.6,"#852E2B");
-            Stroke("M1 13 Q4 18 3 23","#C05A5E",1.8);End();
+            Stroke("M1 13 Q4 18 3 23","#C05A5E",1.8);End();End();
         }
         Shape("M-43 18 Q-50 58 -19 51 Q-8 50 0 43 Q30 63 43 35 Q42 -5 0 -2 Q-35 -2 -43 18",lab?"#D99B68/#BE7952":dog==Pup.Teddy?"#FFE0A6/#FFD090":dog==Pup.Golden?"#FFE1AC/#FFD28B":"#FFFBEE/#FFF0DD");
         Stroke("M-43 38 Q-34 61 0 43 Q33 61 43 38",Cocoa,3.7);
@@ -153,7 +156,7 @@ sealed partial class Ink {
         }
         At(m.X*13,m.Y*7+m.Nap*9);
         double open=(1-m.Blink)*(1-m.Joy)*(1-m.Nap)*(1-m.Amount(Trick.Yawn))*(1-m.Amount(Trick.Stretch));
-        if(dog==Pup.Samoyed || dog==Pup.Shiba)open*=m.Idle<0.95?1:0;
+        if(!m.Playing && (dog==Pup.Samoyed || dog==Pup.Shiba) && m.Idle>=0.95)open=0;
         double wink=m.Amount(Trick.Wink);
         Eye(-1,open*(1-wink));Eye(1,Math.Max(open,wink));
         At(m.X*6,2+m.Y*3);

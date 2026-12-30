@@ -14,7 +14,7 @@ using System.Xml.Serialization;
 using Forms=System.Windows.Forms;
 [assembly:AssemblyTitle("PawPaw")]
 [assembly:AssemblyProduct("PawPaw")]
-[assembly:AssemblyVersion("1.5.5.0")]
+[assembly:AssemblyVersion("1.6.1.0")]
 
 public class Preferences {
     public int Breed,Size=1;
@@ -23,6 +23,7 @@ public class Preferences {
     public bool Chat=true;
     public bool CountInput=true,HideOnFull=true,Water;
     public bool DockNap=true;
+    public bool Prints=true,Dreams=true,Butterflies=true;
     public bool Roam=true,Chase=true;
     public int Plan=1,Interval=1;
     public DayTotals[] Week;
@@ -89,7 +90,7 @@ sealed partial class PetWindow:Window {
     const int WM_CONTEXTMENU=0x007B;
     public PetWindow(string path) {
         file=path;prefs=Preferences.Load(file);pose.ShowKeys=prefs.ShowKeys;pose.Chat=prefs.Chat;
-        pose.DockNap=prefs.DockNap;
+        pose.DockNap=prefs.DockNap;pose.Dreams=prefs.Dreams;
         routine=new Routine(prefs,DateTime.Today,clock.Elapsed.TotalSeconds);
 #if TEST
         startup=new AutoLaunch(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(file),"Startup"));
@@ -357,6 +358,7 @@ sealed partial class PetWindow:Window {
         Entry(menu,"按键浮字",ToggleKeys,pose.ShowKeys);
         Entry(menu,"自由活动",ToggleRoaming,prefs.Roam);
         if(IsVisible && prefs.Roam)Entry(menu,"出去散步",StrollNow).IsEnabled=!paused;
+        PlayMenu(menu);
         Entry(menu,"装扮与陪伴…",Home);
         Entry(menu,"统计与番茄钟…"+(routine.Stage==Phase.Ready?"":"    "+routine.Display),OpenDesk);
         Entry(menu,"喂骨头    +3",delegate {Perform(Trick.Snack);}).IsEnabled=!paused && IsVisible;

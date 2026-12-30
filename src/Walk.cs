@@ -5,7 +5,7 @@ using System.Windows.Interop;
 using Forms=System.Windows.Forms;
 
 // An outing never changes the user's chosen desk position.
-sealed class Outing {
+sealed partial class Outing {
     public readonly Point Home;
     public Point Position;
     public readonly bool Chase;
@@ -48,8 +48,10 @@ sealed class Outing {
     public void Advance(double dt,Point pointer,bool hold) {
         if(hold){Speed=0;return;}
         var old=Position;
+        dt*=Tempo;
         age+=dt;Air=Turn=0;
-        if(backAge<0 && Chase) {
+        if(backAge<0 && GameMode!=Game.Walk)Pursue();
+        else if(backAge<0 && Chase) {
             if(age>1.9 || !limits.Contains(pointer))Recall();
             else {
                 // Follow behind the pointer, leaving room to click.
@@ -154,6 +156,7 @@ sealed partial class PetWindow {
         return HwndSource.FromHwnd(handle).CompositionTarget.TransformFromDevice.Transform(new Point(point.X,point.Y));
     }
     void FinishOuting() {
+        ClearField();
         if(pose.Trip!=null)MoveWindow(pose.Trip.Home);
         pose.Trip=null;pose.DropAge=9;pose.Held=false;
     }
@@ -161,10 +164,12 @@ sealed partial class PetWindow {
         StandUp();prefs.Roam=!prefs.Roam;walkSlot=0;
         Save();scene.InvalidateVisual();
     }
-    void StartWalk(bool chase) {
+    void StartWalk(bool chase,Game game=Game.Walk) {
         if(!IsVisible || paused || drag.HasValue || pose.Trip!=null)return;
-        if(!prefs.Roam)return;
+        if(!prefs.Roam && game==Game.Walk)return;
         var trip=new Outing(new Point(Left,Top),MonitorWorkArea(),Width,Height,chase,travelDir);
+        trip.GameMode=game;
+        trip.Tempo=chase?1:Nature.Of(pose.Dog).Tempo;
         travelDir=-trip.Facing;pose.Trip=trip;
         if(chase)chaseReady=pose.Time+10;
         Wake();
@@ -177,7 +182,7 @@ sealed partial class PetWindow {
     }
     void Travel(double dt,Point cursor,double distance) {
         if(pose.Idle<1)walkSlot=0;
-        if(!prefs.Roam || drag.HasValue || openMenu!=null || pose.Held)return;
+        if((!prefs.Roam && pose.Trip==null) || drag.HasValue || openMenu!=null || pose.Held)return;
         bool hover=!pass && new Rect(Left,Top,Width,Height).Contains(cursor);
         if(pose.Trip==null) {
             if(pose.Busy || pose.Action!=Trick.None || pose.Previous!=null || pose.Nap>0.01 ||
@@ -185,7 +190,8 @@ sealed partial class PetWindow {
             int slot=pose.Idle>=26?3:pose.Idle>=16?2:pose.Idle>=4.5?1:0;
             if(slot>walkSlot) {
                 walkSlot=slot;
-                if(pose.Idle<(slot==1?5:slot==2?17:27))StartWalk(false);
+                if(pose.Idle<(slot==1?5:slot==2?17:27))
+                    StartWalk(false,slot>1 && prefs.Butterflies && pose.WantsButterfly()?Game.Butterfly:Game.Walk);
             } else if(!hover && prefs.Chase && pose.Time>=chaseReady && distance>Math.Max(32,dt*1500) &&
                 Forms.Control.MouseButtons==Forms.MouseButtons.None && MonitorWorkArea().Contains(cursor))StartWalk(true);
         }
@@ -195,9 +201,15 @@ sealed partial class PetWindow {
             FinishOuting();return;
         }
         if(!trip.Chase && !trip.Requested && pose.Idle<1 && !hover)trip.Recall();
-        trip.Advance(dt,cursor,hover && distance>0);
+        trip.Advance(dt,cursor,!trip.Requested && hover && distance>0);
         MoveWindow(trip.Position);
-        if(trip.Finished)pose.Trip=null;
+        if(trip.Finished) {
+            if(trip.Requested && trip.GameMode!=Game.Walk) {
+                pose.Idle=0;pose.Say(trip.GameMode==Game.Fetch?"捡回来啦！":"差一点就抓到啦！");
+            }
+            pose.Trip=null;
+        }
+        UpdateField(dt);
     }
     void Grab(Point cursor) {
         grabOrigin=new Point(Left,Top);drag=cursor;
@@ -208,7 +220,7 @@ sealed partial class PetWindow {
         Vector offset=cursor-drag.Value;
         if(!carrying && offset.Length<4)return;
         if(!carrying) {
-            carrying=true;
+            carrying=true;ClearField();
             awake=null;
             if(!paused){pose.LiftPet();Wake();}
         }

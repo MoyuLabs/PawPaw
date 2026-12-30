@@ -125,7 +125,54 @@ static class Tests {
             foreach(int steps in starts)Check(steps>=6,"each paw touches down");
         }
     }
+    static void VerifyGames() {
+        var traits=new System.Collections.Generic.HashSet<string>();
+        foreach(Pup dog in Enum.GetValues(typeof(Pup))) {
+            var nature=Nature.Of(dog);
+            Check(traits.Add(nature.Name) && nature.Favorite>=Trick.Tumble,"distinct breed");
+            foreach(var mode in new[]{Game.Fetch,Game.Butterfly})foreach(int dir in new[]{-1,1}){
+                var home=new Point(-1250,320);
+                var path=new Outing(home,new Rect(-1920,0,1920,1040),270,255,false,dir){Tempo=nature.Tempo,GameMode=mode};
+                var pup=new Motion{Dog=dog,Trip=path};
+                bool carried=false,dropped=false;
+                for(int i=0;i<300 && !path.Finished;i++){
+                    pup.Step(.02,.5,-.4,0,0,false,0);
+                    path.Advance(.02,new Point(),false);path.Track(.02,true);
+                    double time=path.Clock;
+                    if(mode==Game.Fetch) {
+                        if(time>0.40 && time<0.47)Check(pup.X*dir>0.7 && pup.Y< -0.4,"watch throw");
+                        if(time>1.3 && time<1.45)Check(pup.Y>0.8,"look at landing");
+                        if(time>2.5 && time<2.65)Check(Math.Abs(pup.X)+Math.Abs(pup.Y)<0.01,"relax during carry");
+                    } else {
+                        if(time>0.7 && time<0.83)Check(pup.X*dir>0.6 && pup.Y< -0.45,"look toward wings");
+                        if(time>2.5 && time<2.6)Check(pup.X*dir< -0.4,"follow butterfly around");
+                    }
+                    carried|=path.GrabAmount==1 && path.Facing!=dir;
+                    dropped|=carried && path.GrabAmount==0;
+                    if(i%5==0 && path.Clock>0 && !path.Returning) {
+                        var art=new DrawingVisual();
+                        using(var dc=art.RenderOpen())new Ink(dc,pup).PlayField();
+                        if(!art.ContentBounds.IsEmpty)Check(new Rect(-1,-1,path.Span/path.Scale+2,512).Contains(art.ContentBounds),"toy bounds "+dog);
+                    }
+                }
+                Check(path.Finished && path.Position==home && path.MarkCount>2,"play area "+mode+" "+dog);
+                Check(carried && dropped,"fetch timing");
+                pup.Trip=null;pup.Idle=0;
+                for(int j=0;j<20;j++)pup.Step(0.02,-0.8,0.7,0,0,true,0);
+                Check(pup.X< -0.74 && pup.Y>0.65,"mouse resumes");
+            }
+            var m=new Motion{Dog=dog};m.Play(Trick.Lick);Step(m,0.7);m.Type();
+            Check(m.Action==Trick.None,"typing stops lick");
+            m.Idle=48;m.Nap=1;
+            for(int i=0;i<5;i++) {
+                var dream=new DrawingVisual();
+                using(var dc=dream.RenderOpen())new Ink(dc,m).Draw();
+                Check(!dream.ContentBounds.IsEmpty,"dream");m.Idle+=8;
+            }
+        }
+    }
     static void VerifyOutings() {
+        VerifyGames();
         var screen=new Rect(-1920,0,1920,1032);
         var home=new Point(-285,447);
         foreach(double zoom in new[]{0.32,0.48,0.65,0.82}) {
@@ -542,6 +589,13 @@ static class Tests {
                 }
                 if(stage==29) {
                     Check(!window.TestMotion.Held && window.TestMotion.DropAge>0,"landing progresses");
+                    foreach(Game mode in new[]{Game.Fetch,Game.Butterfly}){
+                        window.TestGame(mode);
+                        for(int j=0;j<45;j++)window.TestTravel(.02,new Point(),0);
+                        Check(window.TestField && window.TestMotion.Trip.GameMode==mode,"toy window click through");
+                        window.TestMotion.Type();window.TestTravel(.02,new Point(),0);
+                        Check(!window.TestField && window.TestMotion.Trip==null,"toy window cleanup");
+                    }
                     timer.Stop();window.Close();
                 }
                 stage++;

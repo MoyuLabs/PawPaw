@@ -53,6 +53,7 @@ sealed partial class Ink {
         Line(-2,-m.Roll*5,2,-m.Roll*5,"#FFFAE3",2);End();
         End();
     }
+    double lickX,lickY;
     void Paw(bool right,bool sleeve) {
         double age=right?m.RightAge:m.LeftAge;
         double hit=Motion.Press(age),lift=Motion.Lift(age);
@@ -77,8 +78,8 @@ sealed partial class Ink {
         }
         double lick=m.Amount(Trick.Lick);
         if(!right && lick>0) {
-            x+=(256-x)*lick;
-            y+=(343-y+5*Math.Sin(m.ActionAge*13))*lick;
+            x+=(lickX-x)*lick;
+            y+=(lickY-y)*lick;
             angle-=lick*107;
         }
         if(m.Nap>0.01) {
@@ -224,6 +225,12 @@ sealed partial class Ink {
         double hop=22*Math.Sin(m.Switch*Math.PI)+m.Bounce*(dog==Pup.Corgi?24:43);
         if(dog==Pup.Corgi)tilt=Motion.Limit(tilt,-10,10);
         double t=m.Dock;
+        if(lick>0) {
+            double rad=tilt*Math.PI/180;
+            double mx=19*m.X,my=10*m.Y+2+72*MuzzleScale;
+            lickX=274+8*m.X-16*lick+mx*Math.Cos(rad)-my*Math.Sin(rad);
+            lickY=229+nod+5*m.Y+mx*Math.Sin(rad)+my*Math.Cos(rad)+43;
+        }
         At(0,0,0,1,1);
         O(276-20*t,472+30*t,231,18-10*t,"#32211222");
         At(0,-hop*0.45);
@@ -246,11 +253,7 @@ sealed partial class Ink {
             Board();Mouse();End();End();
         }
         At(0,-hop*0.75);Paw(false,false);Paw(true,false);End();
-        if(lick>0.2) {
-            At(257,303,8,lick,lick*(0.7+0.32*Math.Sin(m.ActionAge*13)));
-            Shape("M-14 0 C-21 48 18 48 14 0 Q0 -8 -14 0Z","#F27572/#FFB4AD",2.4);
-            Line(0,0,0,17,"#C15459",2);End();
-        }
+        if(m.Nap>0.9 && m.Dreams)Dream();
         Effects();FloatingKeys();Talk();TimerStamp();
         End();
     }

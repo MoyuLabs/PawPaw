@@ -40,6 +40,8 @@ sealed partial class Motion {
     int idleStage;
     Trick lastPlay;
     Trick RandomPlay() {
+        var favorite=Nature.Of(Dog).Favorite;
+        if(lastPlay!=favorite && dice.Next(4)!=0)return lastPlay=favorite;
         Trick action;
         do {action=(Trick)dice.Next((int)Trick.Tumble,(int)Trick.Cuddle+1);}while(action==lastPlay);
         return lastPlay=action;
@@ -98,6 +100,7 @@ sealed partial class Motion {
             if(Action==Trick.Snack && ActionAge>=0.85 && ActionAge-dt<0.85)LoveAge=0;
         }
         if(Idle<1)idleStage=0;
+        if(InMotion)return;
         if(Action==Trick.None && Idle>=9 && Idle<44) {
             if(idleStage==0){Play(Trick.Lick,true);idleStage++;}
             else if(idleStage==1 && Idle>=12.5){Play(RandomPlay(),true);idleStage++;}
