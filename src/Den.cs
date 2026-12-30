@@ -12,7 +12,7 @@ sealed class Den : Window {
         score=Text("",13,true),next=Text("",12,false,"#885D43"),status=Text("",12,false,"#7F5A46");
     readonly Border fill=new Border {Background=Ink.B("#E97945"),CornerRadius=new CornerRadius(5),HorizontalAlignment=HorizontalAlignment.Left};
     readonly Image dog=new Image {Width=156,Height=148};
-    readonly Button[] outfits=new Button[4],tricks=new Button[6];
+    readonly Button[] outfits=new Button[4],tricks=new Button[Buddy.Tricks.Length];
     readonly Button snack,pat,reset,cycle;
     readonly CheckBox chat;
     int shown=-1,worn=-1;
@@ -83,10 +83,12 @@ sealed class Den : Window {
         }
         var activities=Section(body,"动作",Text("好感度越高，动作越多",12,false,"#865745"));
         var grid=new UniformGrid {Columns=3};activities.Children.Add(grid);
+        var extra=new UniformGrid {Columns=4};
+        activities.Children.Add(extra);
         for(int i=0;i<tricks.Length;i++){
-            var trick=(Trick)(i+1);
-            tricks[i]=Tile(Buddy.Names[i+1],delegate {act(trick);});
-            grid.Children.Add(tricks[i]);
+            var trick=Buddy.Tricks[i];
+            tricks[i]=Tile(Buddy.Names[(int)trick],delegate {act(trick);});
+            (trick>=Trick.Tumble?extra:grid).Children.Add(tricks[i]);
         }
         chat=new CheckBox {Content="随机气泡",VerticalContentAlignment=VerticalAlignment.Center,FontSize=14,FontWeight=FontWeights.SemiBold,
             Foreground=Ink.B("#48271F"),Padding=new Thickness(6,0,0,0),Cursor=Cursors.Hand};
@@ -117,10 +119,10 @@ sealed class Den : Window {
             outfits[i].Background=Ink.B(on?"#DDF5E9":"#FFFEF8");
             outfits[i].BorderBrush=Ink.B(on?"#288477":"#EBD8C0");
         }
-        for(int i=0;i<6;i++) {
-            int need=Buddy.Need((Trick)(i+1));
+        for(int i=0;i<tricks.Length;i++) {
+            int need=Buddy.Need(Buddy.Tricks[i]);
             bool locked=buddy.Affection<need;
-            tricks[i].Content=Buddy.Names[i+1]+(locked?" · "+need+" 点":"");
+            tricks[i].Content=Buddy.Names[(int)Buddy.Tricks[i]]+(locked?" · "+need+" 点":"");
             tricks[i].IsEnabled=!paused && !locked;
             tricks[i].Background=Ink.B(locked?"#F4EADC":"#FFFEF8");
             tricks[i].Foreground=Ink.B(locked || paused?"#876D5B":"#4F2A21");

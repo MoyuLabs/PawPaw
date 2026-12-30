@@ -28,6 +28,7 @@ try {
         Copy-Item build\companions.png docs\companions.png
         Copy-Item build\nap.png docs\nap.png
         Copy-Item build\newcomers.png docs\newcomers.png
+        Copy-Item build\walk.png docs\walk.png
         if($TestUI){Copy-Item build\den.png,build\desk.png,build\settings.png,build\picker.png docs}
         Write-Host 'Built build\PawPaw.exe'
     }

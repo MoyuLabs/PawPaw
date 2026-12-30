@@ -43,10 +43,12 @@ sealed partial class PetWindow {
         Left=awake.Value.X;Top=awake.Value.Y;awake=null;
     }
     void StandUp() {
+        FinishOuting();
         RestoreSpot();pose.Idle=pose.Nap=0;
     }
     void TryNap() {
         if(paused || !IsVisible)return;
+        FinishOuting();
         pose.Previous=null;pose.Rest();pose.ClearKeys();
         pose.Idle=45;pose.LoveAge=9;pose.Switch=0;
         hasCursor=false;Wake();

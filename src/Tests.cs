@@ -84,7 +84,128 @@ static class Tests {
             Check(migrated.Breed==i && migrated.Dogs[i].Affection==i*2 && migrated.Dogs[i].Outfit==i && migrated.Dogs[i].Seconds==i*37.25,"restore new dog");
         }
     }
+    static void VerifyWalk() {
+        // Observe contacts on the monitor, including the return pass. Test
+        // multiple frame intervals so dropped frames can't hide skating.
+        foreach(double zoom in new[]{0.32,0.48,0.65,0.82})
+        foreach(int fps in new[]{60,30,20})
+        foreach(int direction in new[]{-1,1}) {
+            double w=540*zoom,h=510*zoom;
+            var walk=new Outing(new Point(-990,1000-h),new Rect(-1920,0,1920,1000),w,h,false,direction);
+            var last=new double[4];
+            var contact=new bool[4];
+            var starts=new int[4];
+            int facing=direction,turns=0,checkedFrames=0;
+            double drift=0;
+            for(int i=0;i<fps*5 && !walk.Finished;i++) {
+                walk.Advance(1.0/fps,new Point(),false);
+                if(facing!=walk.Facing) {
+                    turns++;
+                    Check(walk.Air>0.5,"turn off the ground");
+                    facing=walk.Facing;
+                }
+                if(walk.Air>0.00001) {Array.Clear(contact,0,4);continue;}
+                checkedFrames++;
+                int count=0;
+                for(int j=0;j<4;j++) {
+                    var paw=Footfall.At(walk.Steps,j%2==0,j>=2);
+                    double screenX=walk.Position.X+zoom*(270+facing*(paw.X-270));
+                    if(paw.Planted) {
+                        count++;
+                        if(contact[j])drift=Math.Max(drift,Math.Abs(screenX-last[j]));
+                        else starts[j]++;
+                    }
+                    last[j]=screenX;contact[j]=paw.Planted;
+                }
+                if(count<2 || !(contact[0]||contact[1]) || !(contact[2]||contact[3]))
+                    throw new Exception("unbalanced support");
+            }
+            Check(walk.Finished && turns==1 && checkedFrames>fps*3,"two grounded passes");
+            Check(drift<0.0001,"stationary contact "+drift);
+            foreach(int steps in starts)Check(steps>=6,"each paw touches down");
+        }
+    }
+    static void VerifyOutings() {
+        var screen=new Rect(-1920,0,1920,1032);
+        var home=new Point(-285,447);
+        foreach(double zoom in new[]{0.32,0.48,0.65,0.82}) {
+            double w=540*zoom,h=510*zoom;
+            Point anchor=Outing.Clamp(home,screen,w,h);
+            foreach(bool chase in new[]{false,true}) {
+                var path=new Outing(anchor,screen,w,h,chase,1);
+                bool inside=true,ground=false,ran=false;
+                for(int i=0;i<270;i++) {
+                    path.Advance(0.02,new Point(-1635,260),false);
+                    var p=path.Position;
+                    inside&=p.X>=screen.Left-0.01 && p.X+w<0.01 && p.Y>=-0.01 && p.Y+h<=1032.01;
+                    ground|=Math.Abs(p.Y+h-1032)<0.01;
+                    ran|=p.X<anchor.X-135;
+                    if(path.Finished)break;
+                }
+                Check(inside && ran,"travel on secondary monitor");
+                Check(chase || ground,"walk on work area edge");
+                Check(path.Finished && path.Position==anchor && path.Steps>0,"return on all sizes");
+            }
+        }
+        VerifyWalk();
+        var slow=new Motion();var fast=new Motion();
+        slow.LiftPet();fast.LiftPet();
+        for(int i=0;i<8;i++)slow.Step(1.0/30,0,0,20,-10,true,0);
+        for(int i=0;i<16;i++)fast.Step(1.0/60,0,0,10,-5,true,0);
+        Check(slow.Stretch>0 && slow.FeetLag<0 && Math.Abs(slow.FeetLag-fast.FeetLag)<0.01 &&
+            Math.Abs(slow.Swing-fast.Swing)<0.01 && Math.Abs(slow.Stretch-fast.Stretch)<0.01,"drag across frame rates");
+        Step(slow,1);
+        Check(Math.Abs(slow.Swing)+Math.Abs(slow.FeetLag)+Math.Abs(slow.Stretch)<0.01,"still when held");
+        var lift=new Motion();lift.LiftPet();
+        lift.Step(0.04,0,0,30,0,true,0);
+        Check(lift.Held && lift.Swing<0 && lift.Elevation>50,"swing");
+        double swing=lift.Swing,lag=lift.FeetLag;
+        lift.Land();
+        Check(lift.Swing==swing && lift.FeetLag==lag && lift.Elevation==61,"release preserves pose");
+        Step(lift,0.22);
+        Check(lift.Elevation<0.1 && lift.Impact>0.14,"landing");
+        Step(lift,0.16);Check(lift.Elevation>19,"rebound");
+        Step(lift,0.5);Check(!lift.InMotion && lift.Impact==0,"settled");
+        var idle=new Motion();Step(idle,13);
+        var first=idle.Action;Check(first>=Trick.Tumble,"random idle");
+        Step(idle,19.5);Check(idle.Action>=Trick.Tumble && idle.Action!=first,"different random idle");
+        Step(idle,15);Check(idle.Nap>0.95 && idle.Dock==1,"nap after play");
+        for(int i=0;i<Breed.All.Length;i++) {
+            var carried=new Motion {Dog=(Pup)i,Gear=(Wear)15,Headphones=true};
+            carried.LiftPet();
+            var bounds=new Rect(0,0,540,510);
+            var walker=new Motion {Dog=(Pup)i,Gear=(Wear)15,Headphones=true};
+            walker.Trip=new Outing(new Point(120,90),new Rect(0,0,1280,600),540,510,false,1);
+            for(int frame=0;frame<90;frame++) {
+                walker.Trip.Advance(0.05,new Point(),false);
+                var walking=new DrawingVisual();
+                using(var dc=walking.RenderOpen())new Ink(dc,walker).Draw();
+                Check(bounds.Contains(walking.ContentBounds),"walk bounds "+walker.Dog+" "+frame+" "+walking.ContentBounds);
+            }
+            for(int frame=0;frame<87;frame++) {
+                if(frame==50)carried.Land();
+                double shift=frame<25?24:-24;
+                carried.Step(0.02,0,0,shift,-shift,true,0);
+                var pose=new DrawingVisual();
+                using(var dc=pose.RenderOpen())new Ink(dc,carried).Draw();
+                Check(bounds.Contains(pose.ContentBounds),"drag bounds "+carried.Dog+" "+frame);
+            }
+            foreach(Trick trick in new[]{Trick.Tumble,Trick.Scratch,Trick.Spin,Trick.Cuddle}) {
+                var pet=new Motion {Dog=(Pup)i,Gear=(Wear)15};
+                pet.Play(trick);
+                for(int j=0;j<8;j++) {
+                    Step(pet,0.26);
+                    var visual=new DrawingVisual();
+                    using(var dc=visual.RenderOpen())new Ink(dc,pet).Draw();
+                    if(visual.ContentBounds.IsEmpty)throw new InvalidOperationException("missing action");
+                }
+                Step(pet,0.22);
+                Check(pet.Action==Trick.None && Buddy.Need(trick)==0,"free trick finishes");
+            }
+        }
+    }
     static void Verify() {
+        VerifyOutings();
         VerifyAtlas();
         var secondary=new Rect(-1920,0,1920,1032);
         var bed=PetWindow.TestSpot(new Point(-1324,440),secondary,259,245);
@@ -240,6 +361,9 @@ static class Tests {
                     var image=new RenderTargetBitmap((int)view.ActualWidth,(int)view.ActualHeight,96,96,PixelFormats.Pbgra32);
                     image.Render(view);Save(image,"settings");
                     opts.TestToggle();
+                    opts.TestRoam();Check(!Preferences.Load(file).Roam,"fixed setting");
+                    opts.TestRoam();opts.TestChase();Check(!Preferences.Load(file).Chase && Preferences.Load(file).Roam,"chase setting");
+                    opts.TestChase();
                     Check(!window.TestMotion.ShowKeys && !Preferences.Load(file).ShowKeys,"settings toggle");
                     opts.TestFull();opts.TestStats();
                     opts.TestDock();Check(!window.TestMotion.DockNap && !Preferences.Load(file).DockNap,"disable docking");
@@ -278,6 +402,10 @@ static class Tests {
                     var view=(FrameworkElement)home.Content;
                     var image=new RenderTargetBitmap((int)view.ActualWidth,(int)view.ActualHeight,96,96,PixelFormats.Pbgra32);
                     image.Render(view);Save(image,"den");
+                    for(int j=6;j<10;j++){
+                        home.Click("trick",j);
+                        Check(window.TestMotion.Action==Buddy.Tricks[j],"new action button");
+                    }
                     home.Click("pet");home.Click("pet");home.Click("trick",3);
                     Check(window.TestMotion.Action==Trick.Wink && Preferences.Load(file).Dogs[0].Affection==5,"wink unlocked");
                     home.ToggleChat();
@@ -382,6 +510,38 @@ static class Tests {
                 }
                 if(stage==27) {
                     Check(window.TestCoffee==null,"close support window");
+                    window.TestWalk();
+                    Check(window.TestMotion.Trip!=null,"start strolling");
+                }
+                if(stage==28) {
+                    var m=window.TestMotion;
+                    window.TestWalk();
+                    var start=m.Trip.Home;
+                    for(int n=0;n<65;n++)window.TestTravel(0.02,new Point(700,200),0);
+                    Check(Math.Abs(window.Left-start.X)>10 && Math.Abs(window.Top+window.Height-window.TestArea.Bottom)<1,"real window on taskbar");
+                    m.Type();window.TestTravel(0.02,new Point(700,200),0);
+                    Check(m.Trip==null && window.Left==start.X && window.Top==start.Y,"typing restores window");
+                    window.TestWalk();window.TestRoaming();window.TestWalk();
+                    Check(m.Trip==null && !Preferences.Load(file).Roam,"no movement when fixed");
+                    window.TestRoaming();
+                    var area=window.TestArea;
+                    var target=new Point(area.Right-80,area.Top+125);
+                    m.Time+=15;m.Idle=0;
+                    window.TestTravel(0.02,target,110);
+                    Check(m.Trip!=null && m.Trip.Chase,"fast cursor starts chase");
+                    window.TestPause();Check(m.Trip==null && window.Left==start.X && window.Top==start.Y,"cancel via pause");window.TestPause();
+                    window.TestGrab(new Point(100,100));window.TestCarry(new Point(101,101));
+                    Check(!m.Held,"click slop");
+                    window.TestCarry(new Point(201,40));
+                    Check(m.Held && Math.Abs(window.Left-start.X-101)<1,"carried");
+                    window.TestDrop(false);
+                    Check(!m.Held && window.Left==start.X && window.Top==start.Y,"capture loss");
+                    window.TestGrab(new Point(100,100));window.TestCarry(new Point(210,45));window.TestDrop(true);
+                    var p=Preferences.Load(file);
+                    Check(m.DropAge==0 && p.Left==window.Left && p.TopEdge==window.Top,"drop saved");
+                }
+                if(stage==29) {
+                    Check(!window.TestMotion.Held && window.TestMotion.DropAge>0,"landing progresses");
                     timer.Stop();window.Close();
                 }
                 stage++;
@@ -389,7 +549,7 @@ static class Tests {
                 Console.Error.WriteLine(ex);status=1;timer.Stop();window.Close();
             }
         };
-        timer.Start();app.Run(window);Check(stage==28,"complete");return status;
+        timer.Start();app.Run(window);Check(stage==30,"complete");return status;
     }
     static void Save(BitmapSource image,string name) {
         var encoder=new PngBitmapEncoder();
@@ -397,6 +557,26 @@ static class Tests {
         using(var file=File.Create(name+".png"))encoder.Save(file);
     }
     static void Samples() {
+        Save(Ink.Image(2160,1530,0.54,delegate(DrawingContext dc) {
+            dc.DrawRectangle(Ink.B("#FFF5E4/#F5DCBD"),null,new Rect(0,0,2160,1530));
+            for(int i=0;i<12;i++) {
+                dc.PushTransform(new TranslateTransform(540*(i%4),510*(i/4)));
+                var m=new Motion {Dog=(Pup)new[]{9,0,1,3,4,2,7,6,8,5,9,0}[i]};
+                m.Gear=(Wear)new[]{0,4,8,0,0,2,0,0,0,8,0,0}[i];
+                Step(m,0.86);
+                if(i<2) {
+                    m.Trip=new Outing(new Point(0,0),new Rect(0,0,1920,1000),260,245,false,1);
+                    m.Trip.Facing=i==0?1:-1;m.Trip.Steps=i==0?1.1:3.2;m.Trip.Speed=1;
+                } else if(i<4) {
+                    m.LiftPet();m.Swing=-15;
+                    if(i==3){m.Land();Step(m,0.22);}
+                } else {
+                    m.Play(new[]{Trick.Tumble,Trick.Scratch,Trick.Spin,Trick.Cuddle,Trick.Spin,Trick.Tumble,Trick.Spin,Trick.Cuddle}[i-4]);
+                    Step(m,new[]{0.91,0.69,0.87,0.65,0.69,0.53,0.5,1.77}[i-4]);
+                }
+                new Ink(dc,m).Draw();dc.Pop();
+            }
+        }),"walk");
         Save(Ink.Image(2160,1530,0.52,delegate(DrawingContext dc) {
             dc.DrawRectangle(Ink.B("#FFF6E4"),null,new Rect(0,0,2160,1530));
             for(int i=0;i<4;i++)for(int row=0;row<3;row++){

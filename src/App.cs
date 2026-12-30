@@ -14,7 +14,7 @@ using System.Xml.Serialization;
 using Forms=System.Windows.Forms;
 [assembly:AssemblyTitle("PawPaw")]
 [assembly:AssemblyProduct("PawPaw")]
-[assembly:AssemblyVersion("1.4.1.0")]
+[assembly:AssemblyVersion("1.5.5.0")]
 
 public class Preferences {
     public int Breed,Size=1;
@@ -23,6 +23,7 @@ public class Preferences {
     public bool Chat=true;
     public bool CountInput=true,HideOnFull=true,Water;
     public bool DockNap=true;
+    public bool Roam=true,Chase=true;
     public int Plan=1,Interval=1;
     public DayTotals[] Week;
     public Buddy[] Dogs=Buddy.Pack();
@@ -134,26 +135,21 @@ sealed partial class PetWindow:Window {
         StateChanged+=delegate{if(WindowState==WindowState.Minimized)Hide();};
         MouseLeftButtonDown+=delegate(object o,MouseButtonEventArgs e) {
             if(e.ClickCount==2) {NextDog();return;}
-            if(awake.HasValue){StandUp();pose.Stroke();Wake();return;}
-            drag=e.GetPosition(scene);CaptureMouse();
+            if(CaptureMouse())Grab(ScreenDips(Forms.Cursor.Position));
         };
         MouseMove+=delegate(object o,MouseEventArgs e) {
             var p=e.GetPosition(scene);
-            if(drag.HasValue && e.LeftButton==MouseButtonState.Pressed && (p-drag.Value).Length>=6) {
-                drag=null;ReleaseMouseCapture();
-                if(Mouse.LeftButton==MouseButtonState.Pressed){DragMove();RememberPosition();}
-                return;
-            }
-            if(!paused && !awake.HasValue && p.Y<230 && Math.Abs(p.X-270)<138 && Math.Abs(p.X-stroke)>16) {
+            if(drag.HasValue){if(e.LeftButton==MouseButtonState.Pressed)Carry(ScreenDips(Forms.Cursor.Position));return;}
+            if(!paused && !awake.HasValue && !pose.InMotion && p.Y<230 && Math.Abs(p.X-270)<138 && Math.Abs(p.X-stroke)>16) {
                 pose.Stroke();stroke=p.X;Wake();
             }
         };
         MouseLeftButtonUp+=delegate {
             if(!drag.HasValue)return;
-            drag=null;ReleaseMouseCapture();
-            if(!paused)Pet();
+            bool moved=carrying;EndCarry(true);ReleaseMouseCapture();
+            if(!paused && !moved)Pet();
         };
-        LostMouseCapture+=delegate {drag=null;};
+        LostMouseCapture+=delegate {EndCarry(false);};
         frames.Interval=TimeSpan.FromMilliseconds(25);
         frames.Tick+=delegate {Tick();};
         Closed+=delegate {
@@ -198,7 +194,7 @@ sealed partial class PetWindow:Window {
         }
         if(enable) {
             last=clock.Elapsed.TotalSeconds;hasCursor=false;frames.Start();
-        } else {frames.Stop();hasCursor=false;StandUp();pose.ClearKeys();pose.Rest();routine.Release();}
+        } else {frames.Stop();hasCursor=false;EndCarry(false);if(IsMouseCaptured)ReleaseMouseCapture();StandUp();pose.ClearKeys();pose.Rest();routine.Release();}
         if(den!=null)den.Refresh(prefs,!enable);
         scene.InvalidateVisual();
     }
@@ -254,7 +250,11 @@ sealed partial class PetWindow:Window {
         // Use the pointer relative to the face, including monitors left of the primary.
         double lookX=Math.Tanh((p.X-Width/2)/340),lookY=Math.Tanh((p.Y-Height*0.43)/330);
         pose.Step(dt,lookX,lookY,dx,dy,moving,pose.Headphones?music.Read():0);
-        MoveForNap();
+        if(!drag.HasValue){
+            var dips=HwndSource.FromHwnd(handle).CompositionTarget.TransformFromDevice;
+            Travel(dt,dips.Transform(new Point(cursor.X,cursor.Y)),dips.Transform(new Vector(dx,dy)).Length);
+            if(pose.Trip==null)MoveForNap();
+        }
         double delay=pose.Active ? FrameDelay:pose.Nap>0.96 ? 120:65;
         if(frames.Interval.TotalMilliseconds!=delay)frames.Interval=TimeSpan.FromMilliseconds(delay);
         scene.InvalidateVisual();
@@ -272,6 +272,7 @@ sealed partial class PetWindow:Window {
     }
     void Pet() {
         if(paused || !IsVisible)return;
+        FinishOuting();
         if(pose.Previous!=null){pose.Previous=null;pose.Switch=0;}
         pose.Stroke();Wake();
         int level=Current.Level;
@@ -280,7 +281,7 @@ sealed partial class PetWindow:Window {
     void Perform(Trick action) {
         if(paused || !IsVisible || Current.Affection<Buddy.Need(action))return;
         if(action==Trick.Snack && pose.Action==Trick.Snack && pose.ActionAge<1.4)return;
-        pose.Play(action);Wake();
+        FinishOuting();pose.Play(action);Wake();
         if(action==Trick.Snack) {
             int level=Current.Level;
             Current.Affection+=3;Reward(level);Save();
@@ -332,7 +333,8 @@ sealed partial class PetWindow:Window {
         options=new Options(this,prefs,sizes,ToggleKeys,ToggleTop,delegate {prefs.Economy=!prefs.Economy;Save();},SetSize,
             delegate {prefs.HideOnFull=!prefs.HideOnFull;Save();},
             delegate {prefs.CountInput=!prefs.CountInput;routine.Release();Save();},startup,
-            delegate {StandUp();pose.DockNap=prefs.DockNap=!prefs.DockNap;Save();});
+            delegate {StandUp();pose.DockNap=prefs.DockNap=!prefs.DockNap;Save();},ToggleRoaming,
+            delegate {prefs.Chase=!prefs.Chase;if(!prefs.Chase && pose.Trip!=null && pose.Trip.Chase)FinishOuting();Save();});
         options.Closed+=delegate {options=null;};
         options.Show();
     }
@@ -348,11 +350,13 @@ sealed partial class PetWindow:Window {
             PlacementTarget=IsVisible?scene:null,
             Placement=System.Windows.Controls.Primitives.PlacementMode.MousePoint};
         openMenu=menu;
-        menu.Closed+=delegate {if(openMenu==menu)openMenu=null;};
+        menu.Closed+=delegate {if(openMenu==menu)openMenu=null;delayWalk=pose.Time+0.8;};
         if(!IsVisible)Entry(menu,"显示桌宠",Reveal);
         Entry(menu,"狗狗图鉴…    "+Breed.All[(int)pose.Dog].Name,Pick);
         Entry(menu,"换下一只",NextDog);
         Entry(menu,"按键浮字",ToggleKeys,pose.ShowKeys);
+        Entry(menu,"自由活动",ToggleRoaming,prefs.Roam);
+        if(IsVisible && prefs.Roam)Entry(menu,"出去散步",StrollNow).IsEnabled=!paused;
         Entry(menu,"装扮与陪伴…",Home);
         Entry(menu,"统计与番茄钟…"+(routine.Stage==Phase.Ready?"":"    "+routine.Display),OpenDesk);
         Entry(menu,"喂骨头    +3",delegate {Perform(Trick.Snack);}).IsEnabled=!paused && IsVisible;

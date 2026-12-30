@@ -48,7 +48,7 @@ sealed partial class Motion {
     bool nextRight;
     double sinceMove=9,sinceKey=9,blinkClock=1.4,blinkAge=1,strokeGap=1;
     public double Blink {get {return blinkAge<0.16? Math.Sin(blinkAge/0.16*Math.PI):0;}}
-    public bool Active {get{return Idle<0.9 || Previous!=null || LoveAge<1.6 || Switch>0 || Headphones || Action!=Trick.None || (Idle>44 && Idle<48);}}
+    public bool Active {get{return InMotion || Idle<0.9 || Previous!=null || LoveAge<1.6 || Switch>0 || Headphones || Action!=Trick.None || (Idle>44 && Idle<48);}}
     public static double Limit(double n,double low,double high) {return Math.Max(low,Math.Min(high,n));}
     static double Follow(double value,double goal,double gain,double dt) {return value+(goal-value)*(1-Math.Exp(-gain*dt));}
     public void Type(KeyFace key=null) {
@@ -93,7 +93,8 @@ sealed partial class Motion {
         RightX=Follow(RightX,right,RightAge<0.24?59:15,dt);
         ClickAge+=dt;RollAge+=dt;LoveAge+=dt;strokeGap+=dt;blinkAge+=dt;blinkClock-=dt;
         if(blinkClock<=0){blinkAge=0;blinkClock=3.55+1.16*Math.Sin(Time*7.13);}
-        if(moving){Idle=sinceMove=0;}
+        if(moving || Held){Idle=sinceMove=0;}
+        if(Held || DropAge<1)CarryStep(dt,dx,dy);
         Switch=Math.Max(0,Switch-dt*2.25);
         if(Previous!=null) {
             Meeting+=dt/1.14;

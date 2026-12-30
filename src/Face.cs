@@ -139,13 +139,17 @@ sealed partial class Ink {
         if(lab)End();
         End();
     }
-    public void Head() {
+    public void Head(bool rear=false) {
         switch(dog) {
             case Pup.Bichon:BichonCut();break;
-            case Pup.Teddy:TeddyCut();break;
-            case Pup.Labrador:LabCut();break;
+            case Pup.Teddy:TeddyCut(rear);break;
+            case Pup.Labrador:LabCut(rear);break;
             case Pup.Pomeranian:PomCut();break;
             default:Ear(-1);Ear(1);Coat();break;
+        }
+        if(rear) {
+            if(Wearing(Wear.Hat))Beret();
+            return;
         }
         At(m.X*13,m.Y*7+m.Nap*9);
         double open=(1-m.Blink)*(1-m.Joy)*(1-m.Nap)*(1-m.Amount(Trick.Yawn))*(1-m.Amount(Trick.Stretch));

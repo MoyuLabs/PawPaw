@@ -5,7 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 
 sealed class Options : Window {
-    readonly CheckBox keys,top,economy,full,stats,launch,dockNap;
+    readonly CheckBox keys,top,economy,full,stats,launch,dockNap,roam,chase;
     readonly ComboBox size;
     readonly Image picture;
     int breed=-1,outfit=-1;
@@ -28,7 +28,7 @@ sealed class Options : Window {
         panel.Children.Add(option);return option;
     }
     public Options(Window owner,Preferences prefs,string[] sizes,Action onKeys,Action onTop,Action onEconomy,Action<int> resize,
-        Action onFull,Action onStats,AutoLaunch startup,Action onDockNap) {
+        Action onFull,Action onStats,AutoLaunch startup,Action onDockNap,Action onRoam,Action onChase) {
         Owner=owner;Icon=owner.Icon;Title="PawPaw  ·  设置与隐私";
         WindowStartupLocation=WindowStartupLocation.CenterScreen;SizeToContent=SizeToContent.WidthAndHeight;
         ResizeMode=ResizeMode.NoResize;Background=Ink.B("#FFF6E7");FontFamily=new FontFamily("Microsoft YaHei UI");
@@ -40,8 +40,12 @@ sealed class Options : Window {
         DockPanel.SetDock(picture,Dock.Right);header.Children.Add(picture);
         var title=new StackPanel {VerticalAlignment=VerticalAlignment.Center};
         title.Children.Add(Text("PawPaw",28,"#48271F",true));
-        title.Children.Add(Text("1.4.1   /   设置会自动保存",13,"#855B45"));
+        title.Children.Add(Text("1.5.5   /   设置会自动保存",13,"#855B45"));
         header.Children.Add(title);body.Children.Add(header);
+        var activity=Card(body);
+        roam=Choice(activity,"自由活动",onRoam);
+        activity.Children.Add(Text("闲下来沿任务栏散步，打字时回到原位。关闭后固定在你拖放的位置，打盹设置单独生效。",13,"#725142"));
+        chase=Choice(activity,"快速移动鼠标时追着跑",onChase);
         var sync=Card(body);
         keys=Choice(sync,"按键浮字",onKeys);
         sync.Children.Add(Text("开启时，狗爪拍向对应按键，键名短暂浮起。关闭后双爪交替轻拍，隐藏键名和实际键位。",13,"#725142"));
@@ -80,6 +84,7 @@ sealed class Options : Window {
         keys.IsChecked=prefs.ShowKeys;top.IsChecked=prefs.Top;economy.IsChecked=prefs.Economy;
         full.IsChecked=prefs.HideOnFull;stats.IsChecked=prefs.CountInput;
         dockNap.IsChecked=prefs.DockNap;
+        roam.IsChecked=prefs.Roam;chase.IsEnabled=prefs.Roam;chase.IsChecked=prefs.Chase;
         size.SelectedIndex=prefs.Size;updating=false;
         if(breed==prefs.Breed && previewKeys==prefs.ShowKeys && outfit==prefs.Dogs[prefs.Breed].Outfit)return;
         breed=prefs.Breed;previewKeys=prefs.ShowKeys;outfit=prefs.Dogs[breed].Outfit;
@@ -92,6 +97,8 @@ sealed class Options : Window {
     public void TestFull(){full.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));}
     public void TestStats(){stats.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));}
     public void TestDock(){dockNap.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));}
+    public void TestRoam(){roam.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));}
+    public void TestChase(){chase.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));}
     public void TestLaunch(bool on){launch.IsChecked=on;launch.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));}
 #endif
 }

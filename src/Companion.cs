@@ -2,14 +2,15 @@ using System;
 
 [Flags]
 enum Wear { None=0, Glasses=1, Bow=2, Hat=4, Scarf=8 }
-enum Trick { None, Lick, Stretch, Yawn, Wink, Wave, Jump, Snack }
+enum Trick { None, Lick, Stretch, Yawn, Wink, Wave, Jump, Snack, Tumble, Scratch, Spin, Cuddle }
 
 public sealed class Buddy {
     public int Outfit,Affection;
     public double Seconds;
     internal static readonly int[] Goals={0,5,15,30};
     internal static readonly string[] Ranks={"初次见面","熟悉的朋友","默契搭档","最佳拍档"};
-    internal static readonly string[] Names={"","舔爪子","伸懒腰","打哈欠","眨眼比心","挥爪","开心跳","喂骨头"};
+    internal static readonly string[] Names={"","舔爪子","伸懒腰","打哈欠","眨眼比心","挥爪","开心跳","喂骨头","打个滚","挠耳朵","追尾巴","撒个娇"};
+    internal static readonly Trick[] Tricks={Trick.Lick,Trick.Stretch,Trick.Yawn,Trick.Wink,Trick.Wave,Trick.Jump,Trick.Tumble,Trick.Scratch,Trick.Spin,Trick.Cuddle};
     internal int Level {get{return Affection>=30?3:Affection>=15?2:Affection>=5?1:0;}}
     internal static int Need(Trick action) {
         return action>=Trick.Wink && action<=Trick.Jump?Goals[(int)action-3]:0;
@@ -37,6 +38,12 @@ sealed partial class Motion {
     public bool Chat=true;
     bool autoTrick;
     int idleStage;
+    Trick lastPlay;
+    Trick RandomPlay() {
+        Trick action;
+        do {action=(Trick)dice.Next((int)Trick.Tumble,(int)Trick.Cuddle+1);}while(action==lastPlay);
+        return lastPlay=action;
+    }
     readonly Random dice=new Random();
     double nextChat=40,nextRush=8;
     static readonly string[][] thoughts={
@@ -62,6 +69,7 @@ sealed partial class Motion {
     }
     public void Play(Trick action,bool automatic=false) {
         Action=action;ActionAge=0;autoTrick=automatic;
+        if(action==Trick.Cuddle)LoveAge=0;
         if(!automatic) {
             Previous=null;Switch=0;Idle=0;idleStage=0;Nap=0;
             if(action==Trick.Snack)Say(dice.Next(2)==0?"啊呜，真香！":"还想再来一块");
@@ -92,8 +100,10 @@ sealed partial class Motion {
         if(Idle<1)idleStage=0;
         if(Action==Trick.None && Idle>=9 && Idle<44) {
             if(idleStage==0){Play(Trick.Lick,true);idleStage++;}
-            else if(idleStage==1 && Idle>=22){Play(Trick.Stretch,true);idleStage++;}
-            else if(idleStage==2 && Idle>=38){Play(Trick.Yawn,true);idleStage++;}
+            else if(idleStage==1 && Idle>=12.5){Play(RandomPlay(),true);idleStage++;}
+            else if(idleStage==2 && Idle>=22){Play(Trick.Stretch,true);idleStage++;}
+            else if(idleStage==3 && Idle>=32){Play(RandomPlay(),true);idleStage++;}
+            else if(idleStage==4 && Idle>=38){Play(Trick.Yawn,true);idleStage++;}
         }
         if(Chat && Bubble==null && Action==Trick.None && Previous==null && Idle<6) {
             if(Time>=nextRush && Speed>0.88)Say(rush[dice.Next(rush.Length)]);

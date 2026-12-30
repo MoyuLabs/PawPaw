@@ -211,6 +211,10 @@ sealed partial class Ink {
     }
     public void Draw() {
         if(m.Previous!=null){Meet();FloatingKeys();return;}
+        if(m.InMotion || m.Action>=Trick.Tumble) {
+            if(m.Action==Trick.Cuddle)Cuddle();else Outdoors();
+            Effects();FloatingKeys();Talk();TimerStamp();return;
+        }
         double lick=m.Amount(Trick.Lick);
         double nod=m.Nap*61 + m.HeadBob+3.7*Math.Sin(m.Time*2.35)+m.Beat*14;
         nod+=lick*(17+6*Math.Sin(m.ActionAge*13))-10*m.Amount(Trick.Yawn)+7*m.Amount(Trick.Stretch);
