@@ -1,16 +1,25 @@
-# PawPaw · 狗狗桌宠
+<h1 align="center"><a href="https://github.com/MoyuLabs"><img src="docs/moyulabs.png" width="100%" alt="摸鱼实验室 · 狗狗桌宠 PawPaw ｜ 十只小狗，陪你从开工到下班。"></a></h1>
+
+<p align="center">
+  <strong><a href="https://github.com/MoyuLabs/PawPaw/releases/latest/download/PawPaw.exe">↓ 下载 PawPaw.exe</a></strong>　·　<a href="https://github.com/MoyuLabs/PawPaw/releases/latest">版本说明与校验文件</a>　·　<a href="https://github.com/MoyuLabs/PawPaw/issues">反馈问题</a>
+  <br>
+  <sub>Windows 10 / 11　 ·　 免费免安装　 ·　 离线运行</sub>
+</p>
 
 十只会陪你敲键盘的 Windows 桌宠。打字时狗爪拍向对应键位，移动鼠标时它会跟着看。闲下来 45 秒，它就收起键鼠，趴在任务栏上打个盹。
 
-**[下载 PawPaw.exe](https://github.com/dazkoamina703-dot/PawPaw/releases/latest/download/PawPaw.exe)**　·　[发布说明与校验文件](https://github.com/dazkoamina703-dot/PawPaw/releases/latest)　·　免费使用，离线运行
+> [!IMPORTANT]
+> **输入密码或共享屏幕前，请右键取消「按键浮字」。** 默认会短暂显示物理按键名称。程序能识别部分 Windows 密码框，网页或自定义输入框仍可能显示键名。关闭浮字后，狗爪交替轻拍，具体键位和键名一起隐藏。
 
 ![十只狗狗的外观预览](docs/preview.png)
+
+<p align="center">
+  <a href="#第一次使用">第一次使用</a>　·　<a href="#数据与隐私">数据与隐私</a>　·　<a href="#校验与构建">校验与构建</a>
+</p>
 
 ## 第一次使用
 
 推荐 Windows 10 或 11，运行环境为 .NET Framework 4.8。下载发布页里的 `PawPaw.exe`，放在想长期保留的文件夹，双击运行即可。更新前先右键退出旧版，再替换程序。偏好和养成进度保存在本机。
-
-**输入密码或共享屏幕前，请右键取消「按键浮字」。** 默认会短暂显示物理按键名称。程序能识别部分 Windows 密码框，网页或自定义输入框仍可能显示键名。关闭浮字后，狗爪交替轻拍，具体键位和键名一起隐藏。
 
 | 想做什么 | 操作 |
 | --- | --- |
@@ -97,3 +106,10 @@ Get-FileHash -Algorithm SHA256 .\PawPaw.exe
 <img src="assets/support.png" alt="作者的微信赞赏码" width="280">
 
 </details>
+
+---
+
+<p align="center">
+  <strong><a href="https://github.com/MoyuLabs">摸鱼实验室 · 更多桌面玩具</a></strong><br>
+  <a href="https://github.com/MoyuLabs/FishTank">摸鱼缸 FishTank</a>　·　<a href="https://github.com/MoyuLabs/FishSlip">摸鱼小票机 FishSlip</a>
+</p>
